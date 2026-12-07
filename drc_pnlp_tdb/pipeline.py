@@ -230,7 +230,10 @@ def retrieve_routine_data(
     year = int(period[0]) // 100
     output_dir = pipeline_path / "data" / "raw" / "routine" / f"{year}" / f"{output_subdir_name}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_dir / "analytics.csv")
+    # Written as parquet instead of CSV since 2026-12: much smaller files. 01_prep_DHIS_extracts_v2 reads them and
+    # converts "pe" and "value" to numbers on load. Existing analytics.csv files are kept as historic data.
+    # df.to_csv(output_dir / "analytics.csv")
+    df.to_parquet(output_dir / "analytics.parquet", index=False)
 
 
 def retrieve_acm_data(
@@ -298,7 +301,10 @@ def retrieve_acm_data(
     year = int(period[0]) // 100
     output_dir = pipeline_path / "data" / "raw" / "all-cause-mortality" / f"{year}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_dir / "analytics.csv")
+    # Written as parquet instead of CSV since 2026-12: much smaller files. 01_prep_DHIS_extracts_v2 reads them and
+    # converts "pe" and "value" to numbers on load. Existing analytics.csv files are kept as historic data.
+    # df.to_csv(output_dir / "analytics.csv")
+    df.to_parquet(output_dir / "analytics.parquet", index=False)
 
 
 def retrieve_reporting_data(
@@ -378,7 +384,10 @@ def retrieve_reporting_data(
     # output dataframe
     output_dir = pipeline_path / "data" / "raw" / "reporting-rates" / f"{year}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_dir / "analytics.csv")
+    # Written as parquet instead of CSV since 2026-12: much smaller files. 01_prep_DHIS_extracts_v2 reads them and
+    # converts "pe" and "value" to numbers on load. Existing analytics.csv files are kept as historic data.
+    # df.to_csv(output_dir / "analytics.csv")
+    df.to_parquet(output_dir / "analytics.parquet", index=False)
 
 
 def map_rountine_coc_2025(df: pd.DataFrame) -> pd.DataFrame:
