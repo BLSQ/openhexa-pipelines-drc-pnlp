@@ -46,7 +46,7 @@ In the parquet files every column is text, `pe` and `value` included, because th
 | `value` | number | `pd.to_numeric(errors="coerce")`: int64 if every value is a whole number written without decimals, float64 otherwise. `"None"` and empty become NaN; any other non-numeric text also becomes NaN, with a `WARNING` line in the notebook output. |
 
 In practice routine and mortality `value` come out as float64, because of the `"12.0"` values and the missing ones,
-and reporting rates as int64.
+and reporting rates as int64 (then cast to float64 before writing, see below).
 
 ## Interim files: written by `01_prep_DHIS_extracts_v2`
 
@@ -64,9 +64,10 @@ Feather (Arrow IPC, lz4), in `data/interim/`. 01 writes them in batches of rows 
   LEVEL_{1..5}_UID, LEVEL_{1..5}_NAME, YEAR, OU_NAME`.
 - **Types.**
   - `PERIOD` is int64; `YEAR` is text (`"2026"`).
-  - `VALUE` is float64 for indicators, logistics and mortality, and **int64 for reporting rates**.
-  - Reporting rates from 2023 on are cast to int64 explicitly, and 01 stops with an error if a value is missing or
-    has decimals, rather than changing the type the readers get. See [decisions.md](decisions.md).
+  - `VALUE` is float64 in all four files.
+  - Reporting rates: float64 from 2023 on, cast explicitly in 01. It was int64 before 2026-12. The values are whole
+    numbers (counts 0–1, rates 0–100), kept exactly. A missing or non-numeric value stays missing instead of stopping
+    the run. See [decisions.md](decisions.md).
 - **Missing values.** The readers skip them: R `sum(x, na.rm = TRUE)`, `aggreger_reporting` sets NA to 0, polars
   `.sum()` skips nulls.
 

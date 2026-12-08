@@ -22,7 +22,8 @@ v2 is a copy of v1 with these changes:
 - each dataframe is deleted as soon as it is no longer needed.
 
 Checked: on the same inputs, v1 and v2 give the same four feathers (pandas `assert_frame_equal` exact, Arrow schema
-and metadata, and read back in R). v1 stays in the repository for comparison and rollback.
+and metadata, and read back in R). Since the float64 decision below, the reporting rates `VALUE` differs in type
+(same values). v1 stays in the repository for comparison and rollback.
 
 Note: `rename(..., copy=False)` is deprecated in pandas 3, which never copies there. Remove `copy=False` after a pandas
 upgrade.
@@ -41,22 +42,41 @@ files are 24 to 38 times smaller (Q1: 2.36 GB as CSV, 64 MB as parquet; reportin
 
 Parquet keeps the types the data had when written, and the SNIS extracts are all text. v2 converts `pe` to int64 and
 `value` with `pd.to_numeric(errors="coerce")`, which gives the same types `read_csv` inferred before (float64 for
-routine and mortality, int64 for reporting rates).
+routine and mortality, int64 for reporting rates, which are then cast to float64: see below).
 
 Why on load and not in `pipeline.py`: the expected types are set in one place, next to the code that uses them, and
 they are the same whichever format the extract has.
 
 Checked: v2 on parquet and v2 on CSV give the same four feathers.
 
-### Reporting rates `VALUE` kept int64, explicitly, from 2023
+### Reporting rates `VALUE` written as float64, from 2023
 
-The readers of the reporting rates feather (03a and `indicators_nd_agg_proportion_update_fosa`) have always received
-`VALUE` as int64. From 2023 on (the parquet-era years), v2 casts it to int64 and stops with an error if a value is
-missing or has decimals.
+Until now the reporting rates feather had `VALUE` as int64: `read_csv` inferred it because every value was a whole
+number. From 2023 on, v2 casts it to float64 explicitly.
 
-Why: an int64 column cannot hold missing values, and a plain cast would silently drop decimals. Failing makes a
-change in the source data visible instead of changing what the readers receive. The legacy files (2022 and before)
-are left as they are.
+Why:
+
+- An int64 column cannot hold a missing value. A single missing or non-numeric value would therefore either stop
+  the whole weekly run (a cast to int64 fails) or silently change the type.
+- Float64 keeps the whole numbers exactly, keeps decimals if they ever appear, and leaves a bad value missing
+  without stopping the run. The type is then the same every week, whatever the data.
+- The readers do not need integers:
+  - 03a's `aggreger_reporting` sets NA to 0, then sums and computes rates;
+  - the polars helpers of `indicators_nd_agg_proportion_update_fosa` cast to `Float64` before computing.
+
+  The indicators in the database are unchanged.
+
+The legacy files (2022 and before) are left as they are.
+
+Rejected:
+
+- casting to int64 with checks that stop the run on a missing or decimal value: one bad record would block the
+  dashboard update;
+- a plain `astype("int64")`: it stops on a missing value and silently truncates decimals;
+- the nullable `Int64`: it keeps int64 but still stops on decimals.
+
+Checked: on the 2026 test data, the reporting rates feather has the same values as with int64, and the other three
+feathers are identical.
 
 ### pyarrow memory given back after reading parquet
 
