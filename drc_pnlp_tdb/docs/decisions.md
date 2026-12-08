@@ -5,7 +5,8 @@ Dated log, newest first. Each entry says what was decided, why, and what was che
 ## 2026-12-08 — `02_PNLP_exhaustivity_v2` replaces 02 in LAUNCHER
 
 Same goal and constraint as the 01 changes below: less memory, same outputs. Only the notebook's own code changed;
-the `blsq_dqapp` package, which does most of the availability computation, is used as it is.
+the `blsq_dqapp` package, which does most of the availability computation, is used as it is. A bug fix that changes
+the counts came on top of it (next section).
 
 - **Load only what is used.**
   - 02 used to read the indicators and logistics feathers with all their columns, concatenate them, then filter the
@@ -17,9 +18,43 @@ the `blsq_dqapp` package, which does most of the availability computation, is us
 - **Free dataframes after their last use.** These are deleted once no longer needed: the raw data, the mortality
   data, the expected-availability table, the dqapp object, and the intermediate availability tables.
 
-Checked: on the 01 outputs of the Jan–Apr 2026 test, with dqapp installed locally, the original and v2 write the same
-3 availability feathers (pandas exact, Arrow schema and metadata). The peak went from 7.03 to 3.55 GB and the run
+Checked (before the count fix): on the 01 outputs of the Jan–Apr 2026 test, with dqapp installed locally, the
+original and v2 write the same 3 availability feathers (pandas exact, Arrow schema and metadata). The peak went from 7.03 to 3.55 GB and the run
 from 81 to 39 s. The original notebook stays in the repository for comparison and rollback.
+
+### Fix: availability counts repeated once per data element
+
+Unlike the memory changes, this one changes the outputs: the counts are corrected.
+
+**The bug.** It was already in the original 02.
+
+- Cell 23 reads the indicator names from `pnlp_indicators_avail_dict.csv`, which has one row per data element (78
+  rows for 33 indicators).
+- Cell 24 merges the availability with it on `ID_N`. Each indicator × month × facility row was therefore repeated
+  once per data element of its indicator: 5 times for Cas_Suspects_Teste, 1 time for single-element indicators.
+
+**Effect.**
+
+- Level 5 had 6.1 M rows where 2.6 M are distinct (Jan–Apr 2026 test).
+- The counts `TOTAL FOSA`, `AVB_LEAST_TYPE` and `AVB_ABSOLUTE` were multiplied by the indicator's element count at
+  every level, and in the DB tables `availability`, `availability_agg` and `availability_agg_fosa`. For example, an
+  aire with 1 facility showed `TOTAL FOSA = 5`.
+- The percentages (available ÷ total) were right, because both sides were multiplied by the same factor within each
+  indicator.
+
+**Fix.** `ind_metadata_dict.drop_duplicates()` in cell 23, so there is one row per indicator.
+
+Checked on the test data:
+
+- level 5 has 2.6 M rows, one per indicator × month × facility (file size 110 → 62 MB);
+- levels 4 and 3 keep the same rows, with counts divided by the element count;
+- the level-4 percentages are identical before and after.
+
+**Consequences.**
+
+- Past years keep the inflated counts until they are rerun. Until then, counts compared across years show a false
+  drop. See [operations.md](operations.md#correcting-the-availability-counts-of-past-years).
+- Any dashboard chart that shows numbers of facilities, rather than percentages, will show lower values.
 
 ## 2026-12-07 — Memory and file format changes in the extract preparation
 

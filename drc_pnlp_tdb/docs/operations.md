@@ -25,6 +25,20 @@ Run the pipeline with `get_year` set to the year and `get_run_notebooks` true.
   parquet files from then on.
 - The SNIS monthly files of that year must be in the `snis-extracts` dataset.
 
+### Correcting the availability counts of past years
+
+Since 2026-12, 02 v2 no longer repeats the availability rows once per data element (see
+[decisions.md](decisions.md)). Years processed before keep inflated counts in `availability`, `availability_agg` and
+`availability_agg_fosa`; the percentages were already right.
+
+To correct a past year, rerunning the pipeline for that year is enough. A lighter alternative, if the year's 01
+outputs (`data/interim/PNLP_*_YEAR.feather`, `all_cause_mortality_YEAR.feather`) are still in the workspace, is to
+run these notebooks with the year as parameter, with no DHIS2 extraction and no 01:
+
+1. `02_PNLP_exhaustivity_v2`;
+2. `03c_exhaustivity_processing` (it rebuilds `availability` from the processed files of all years);
+3. `superset_scripts/availability_agg_update` and `availability_agg_update_fosa`.
+
 If a run fails, open `papermill-outputs/` in the workspace:
 
 - `LAUNCHER_OUTPUT_<timestamp>.ipynb` shows which notebook failed;
@@ -61,9 +75,14 @@ reading the old CSV files and publish stale numbers. So:
 
 ### 02 v2 (2026-12)
 
-Upload `02_PNLP_exhaustivity_v2.ipynb` with the LAUNCHER that points to it. 02 v2 reads the same files as 02 and
-writes the same outputs, so it does not depend on the parquet switch. To roll back, point LAUNCHER back to
-`02_PNLP_exhaustivity`.
+Upload `02_PNLP_exhaustivity_v2.ipynb` with the LAUNCHER that points to it. 02 v2 reads the same files as 02, so it
+does not depend on the parquet switch.
+
+Its outputs are the same as 02's except for the availability counts, which are corrected (no more repeats per data
+element). Before deploying, check whether any Superset chart shows availability counts (`total_fosa`, `avb_*`)
+rather than percentages, and warn its users that the numbers will drop. Then correct the past years (see above).
+
+To roll back, point LAUNCHER back to `02_PNLP_exhaustivity`.
 
 ## Memory
 
