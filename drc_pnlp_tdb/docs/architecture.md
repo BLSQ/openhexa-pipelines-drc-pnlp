@@ -20,7 +20,7 @@ flowchart TD
     L --> N01["01_prep_DHIS_extracts_v2"]
     RAW --> N01
     N01 --> INT["data/interim/*.feather"]
-    INT --> N02["02_PNLP_exhaustivity"]
+    INT --> N02["02_PNLP_exhaustivity_v2"]
     N02 --> AV["data/interim/availability/*.feather"]
     INT --> N03a["03a indicators (R)"]
     INT --> N03b["03b logistics (R)"]
@@ -68,7 +68,7 @@ first place to look when a step fails.
 | 1 | `00a_update_org_unit_metadata` | Python | DHIS2 org unit groups, `snis_pyramid.parquet` | `data/metadata/organisation_units*.csv`, `organisation_unit_groups*.csv` (downloaded again only for the current year; for a past year the saved year file is reused) |
 | 2 | `00b_update_tdb_population` | Python | `snis_population_YEAR.parquet`, earlier `data/raw/population/analytics_*.csv` | `data/raw/population/analytics.csv`, `analytics_YEAR.csv` |
 | 3 | `01_prep_DHIS_extracts_v2` | Python | the raw extracts of step 1 | `data/interim/PNLP_indicators_YEAR.feather`, `PNLP_logistics_YEAR`, `all_cause_mortality_YEAR`, `PNLP_DHIS_reporting_rates_YEAR` |
-| 4 | `02_PNLP_exhaustivity` | Python | interim indicators, logistics, mortality | `data/interim/availability/indicators_availability_level_{3,4,5}_month_newformat_YEAR.feather` |
+| 4 | `02_PNLP_exhaustivity_v2` | Python (uses the `blsq_dqapp` package, installed from GitHub by its first cell) | interim indicators, logistics, mortality; `data/metadata/DRC_*_2021-03-23.csv`, `pnlp_indicators_avail_dict.csv` | `data/interim/availability/indicators_availability_level_{3,4,5}_month_newformat_YEAR.feather` |
 | 5 | `03a_indicator_computation_extra_indicators` | R | interim indicators, mortality, reporting rates; population | `data/processed_extra_indicators/PNLP_dash_indicators_YEAR.feather`; DB `indicators_ND` (rows of the year replaced) |
 | 6 | `03b_logistics_computation` | R | interim logistics | `data/processed/PNLP_dash_logistics_YEAR.feather`; DB `logistics_ND` (rows of the year replaced) |
 | 7 | `03c_exhaustivity_processing` | R | `interim/availability/` | `data/processed/PNLP_dash_availability_YEAR.feather`; DB `availability` (whole table rebuilt from all years' files) |

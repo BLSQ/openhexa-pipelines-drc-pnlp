@@ -2,6 +2,25 @@
 
 Dated log, newest first. Each entry says what was decided, why, and what was checked.
 
+## 2026-12-08 — `02_PNLP_exhaustivity_v2` replaces 02 in LAUNCHER
+
+Same goal and constraint as the 01 changes below: less memory, same outputs. Only the notebook's own code changed;
+the `blsq_dqapp` package, which does most of the availability computation, is used as it is.
+
+- **Load only what is used.**
+  - 02 used to read the indicators and logistics feathers with all their columns, concatenate them, then filter the
+    data elements.
+  - v2 reads only `DE_UID, COC_UID, OU_UID, PERIOD, VALUE`, the columns the analysis uses, and filters each file
+    before concatenating. The older version of the same cell already read only these columns (`usecols=input_cols`).
+- **No detour through text.** `VALUE.astype(str).astype(float)` became `VALUE.astype(float)`. The column is already
+  numeric, so the values are the same, without creating one text value per row.
+- **Free dataframes after their last use.** These are deleted once no longer needed: the raw data, the mortality
+  data, the expected-availability table, the dqapp object, and the intermediate availability tables.
+
+Checked: on the 01 outputs of the Jan–Apr 2026 test, with dqapp installed locally, the original and v2 write the same
+3 availability feathers (pandas exact, Arrow schema and metadata). The peak went from 7.03 to 3.55 GB and the run
+from 81 to 39 s. The original notebook stays in the repository for comparison and rollback.
+
 ## 2026-12-07 — Memory and file format changes in the extract preparation
 
 Context: the weekly runs failed for several weeks because the container ran out of memory. The 2026-12-07 run

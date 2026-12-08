@@ -59,6 +59,12 @@ reading the old CSV files and publish stale numbers. So:
 2. In `pipeline.py`, restore the `df.to_csv(...)` lines (kept commented out next to the parquet writes).
 3. Rerun the year, so the CSV files are current again.
 
+### 02 v2 (2026-12)
+
+Upload `02_PNLP_exhaustivity_v2.ipynb` with the LAUNCHER that points to it. 02 v2 reads the same files as 02 and
+writes the same outputs, so it does not depend on the parquet switch. To roll back, point LAUNCHER back to
+`02_PNLP_exhaustivity`.
+
 ## Memory
 
 The weekly runs failed for several weeks because the container ran out of memory. The 2026-12-07 run stopped
@@ -77,7 +83,20 @@ The parquet figures for the smaller test predate the pyarrow memory release in `
 On the same test, the extraction step of `pipeline.py` reached 6–7 GB. That process stays alive while the notebooks
 run (see [architecture.md](architecture.md#processes-and-memory)).
 
-Only 01 has been reworked for memory so far. 02, 03a, 03b and the Superset notebooks are unchanged.
+Peak memory of notebook 02, measured offline on the 01 outputs of the same test (indicators and logistics, 9.1 M
+rows):
+
+| | 02 (original) | 02 v2 |
+|---|---|---|
+| Peak | 7.03 GB, while loading the feathers (cell 7) | 3.55 GB, inside dqapp's `availability_generation` (cell 15) |
+| Duration | 81 s | 39 s |
+
+The peak grows with the number of months; a full year should be roughly 2.5–3 times these figures.
+
+01 and 02 have been reworked for memory so far. 03a, 03b, 03c and the Superset notebooks are unchanged.
+
+**Testing 02 offline.** dqapp must be installed. Its package does not declare `shapely` and `geopandas`, which it
+imports, so install them too.
 
 **Measuring.** `psutil.Process()` in LAUNCHER only sees the LAUNCHER kernel, not the notebook kernels it starts, and
 `psutil.virtual_memory()` reports the host machine, not the container. The container's own figures are in the cgroup
