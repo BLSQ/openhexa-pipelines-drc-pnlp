@@ -70,7 +70,7 @@ v2 is a copy of v1 with these changes:
   first;
 - the CSV index column is skipped while reading instead of dropped afterwards;
 - `YEAR` is computed once per distinct period instead of once per row;
-- renames that would copy the data are avoided (`copy=False`; see the note below);
+- renames that would copy the data are avoided (see the note below);
 - the index is rebuilt as a `RangeIndex` instead of `reset_index`;
 - the big feathers are written in batches of rows instead of with one `to_feather` call;
 - each dataframe is deleted as soon as it is no longer needed.
@@ -79,8 +79,18 @@ Checked: on the same inputs, v1 and v2 give the same four feathers (pandas `asse
 and metadata, and read back in R). Since the float64 decision below, the reporting rates `VALUE` differs in type
 (same values). v1 stays in the repository for comparison and rollback.
 
-Note: `rename(..., copy=False)` is deprecated in pandas 3, which never copies there. Remove `copy=False` after a pandas
-upgrade.
+Note: the renames first used `rename(..., copy=False)`, because pandas 2 copies the data by default. OpenHEXA runs
+pandas 3, which never copies there and warns that `copy` is deprecated (an error from pandas 4), so `copy=False` was
+removed on 2026-12-10. The outputs do not change. Running v2 on pandas 2 would copy the data again at each rename.
+
+Fix (2026-12-10): the first OpenHEXA run of v2 (pandas 3, pyarrow 26) stopped while writing the indicators feather
+with `TypeError: Cannot convert pyarrow.lib.ChunkedArray to pyarrow.lib.Array`. With pandas 3, text columns are Arrow
+data, in several chunks after the `pd.concat` of the quarters, and the batch writer converted each slice of rows to a
+`RecordBatch`, which only accepts single-chunk columns. It now converts each slice to a `Table` (`write_table`).
+The offline checks above did not hit it, most likely because they ran on pandas 2, where text columns are Python
+objects. Checked on
+pandas 3 with the Q1 2026 indicators split in two parts and joined: same schema (with pandas metadata) and data as
+`to_feather()`, read back identical in pandas and R.
 
 ### Raw extracts written as parquet from 2026-12
 
