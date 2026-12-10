@@ -7,61 +7,7 @@ agg_helper <- function(x) {
 ################################################################
 
 ################################################################
-# FOSA hierarchy (level 5 to level 1 UIDs and names), built from the metadata
-# file on the first call and kept for the following calls
-.cache_hierarchie <- new.env()
-
-charger_hierarchie_fosas <- function() {
-
-    if (!is.null(.cache_hierarchie$fosas)) {
-        return(.cache_hierarchie$fosas)
-    }
-
-    ous <- fread(paste0(PROJECT_BASE_PATH, 'data/metadata/organisation_units.csv'))
-
-    fosas <- ous[ou_level == 5]
-    fosas[, geometry := NULL]
-
-    fosas[, paste0('parent_level_', 1:4) := tstrsplit(path, '/', keep = 2:5)]
-
-    fosas <- merge(fosas, ous[,.(parent_level_4 = ou_uid, parent_level_4_name = ou_name)], by = 'parent_level_4')
-    fosas <- merge(fosas, ous[,.(parent_level_3 = ou_uid, parent_level_3_name = ou_name)], by = 'parent_level_3')
-    fosas <- merge(fosas, ous[,.(parent_level_2 = ou_uid, parent_level_2_name = ou_name)], by = 'parent_level_2')
-    fosas <- merge(fosas, ous[,.(parent_level_1 = ou_uid, parent_level_1_name = ou_name)], by = 'parent_level_1')
-
-    fosas <- fosas[, .(OU_UID = ou_uid,
-                       OU_NAME = ou_name,
-                       LEVEL_5_UID = ou_uid,
-                       LEVEL_5_NAME = ou_name,
-                       LEVEL_4_UID = parent_level_4,
-                       LEVEL_4_NAME = parent_level_4_name,
-                       LEVEL_3_UID = parent_level_3,
-                       LEVEL_3_NAME = parent_level_3_name,
-                       LEVEL_2_UID = parent_level_2,
-                       LEVEL_2_NAME = parent_level_2_name,
-                       LEVEL_1_UID = parent_level_1,
-                       LEVEL_1_NAME = parent_level_1_name)]
-
-    .cache_hierarchie$fosas <- fosas
-    return(fosas)
-}
-
-# Add the hierarchy columns to rows that only have LEVEL_5_UID (inner join: FOSAs
-# missing from the metadata are dropped). Rows that already have them are returned as is.
-ajouter_hierarchie <- function(df) {
-
-    if ('LEVEL_4_UID' %in% names(df)) {
-        return(df)
-    }
-
-    return(merge(df, charger_hierarchie_fosas(), by = c('LEVEL_5_UID')))
-}
-################################################################
-
-################################################################
-# ajouter_niveaux = FALSE returns the table without the hierarchy columns (much smaller):
-# calculer_indicateur and sommer_indicateur add them after filtering their data elements
-format_time_period <- function(df, time_period, data_type='DE', ajouter_niveaux=TRUE){
+format_time_period <- function(df, time_period, data_type='DE'){
     
     df <- data.frame(df)
     
@@ -157,10 +103,36 @@ format_time_period <- function(df, time_period, data_type='DE', ajouter_niveaux=
         df <- df %>% mutate(Agg_period = paste(Agg_period, Annee))
     }
         
-    if (ajouter_niveaux) {
-        df <- merge(df, charger_hierarchie_fosas(), by = c('LEVEL_5_UID'))
-    }
+    # ous <- fread(paste0(PROJECT_BASE_PATH,
+    #                        'data/raw/routine/2023/Q1/metadata/organisation_units.csv'))
+    
+    ous <- fread(paste0(PROJECT_BASE_PATH, 'data/metadata/organisation_units.csv'))
+        
+    fosas <- ous[ou_level == 5]
+    fosas[, geometry := NULL]
+    
+    fosas[, paste0('parent_level_', 1:4) := tstrsplit(path, '/', keep = 2:5)]
+    
+    fosas <- merge(fosas, ous[,.(parent_level_4 = ou_uid, parent_level_4_name = ou_name)], by = 'parent_level_4')
+    fosas <- merge(fosas, ous[,.(parent_level_3 = ou_uid, parent_level_3_name = ou_name)], by = 'parent_level_3')
+    fosas <- merge(fosas, ous[,.(parent_level_2 = ou_uid, parent_level_2_name = ou_name)], by = 'parent_level_2')
+    fosas <- merge(fosas, ous[,.(parent_level_1 = ou_uid, parent_level_1_name = ou_name)], by = 'parent_level_1')
 
+    fosas <- fosas[, .(OU_UID = ou_uid,
+                       OU_NAME = ou_name,
+                       LEVEL_5_UID = ou_uid,
+                       LEVEL_5_NAME = ou_name,
+                       LEVEL_4_UID = parent_level_4,
+                       LEVEL_4_NAME = parent_level_4_name,
+                       LEVEL_3_UID = parent_level_3,
+                       LEVEL_3_NAME = parent_level_3_name,
+                       LEVEL_2_UID = parent_level_2,
+                       LEVEL_2_NAME = parent_level_2_name,
+                       LEVEL_1_UID = parent_level_1,
+                       LEVEL_1_NAME = parent_level_1_name)]
+    
+    df <- merge(df, fosas, by = c('LEVEL_5_UID'))
+        
     return(df)
 }
 ################################################################
@@ -174,9 +146,7 @@ calculer_indicateur <- function(df, indicateur_name, numerator,
     # subset to DEs we're interested in
     if(!population){
         df <- df %>%
-             filter(DE_UID %in% c(denominator, numerator))
-
-        df <- ajouter_hierarchie(df) %>%
+             filter(DE_UID %in% c(denominator, numerator)) %>%
              select(LEVEL_5_NAME, LEVEL_5_UID,
                    LEVEL_4_NAME, LEVEL_4_UID,
                    LEVEL_3_NAME, LEVEL_3_UID,
@@ -350,9 +320,7 @@ sommer_indicateur <- function(df, indicateur_name, element_ids) {
     df = data.frame(df)
     
     df <- df %>%
-         filter(DE_UID %in% element_ids)
-
-    df <- ajouter_hierarchie(df) %>%
+         filter(DE_UID %in% element_ids) %>%
          select(LEVEL_4_NAME, LEVEL_4_UID,
                LEVEL_3_NAME, LEVEL_3_UID,
                LEVEL_2_NAME, LEVEL_2_UID,
