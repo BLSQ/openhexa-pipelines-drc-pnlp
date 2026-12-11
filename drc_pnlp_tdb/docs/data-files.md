@@ -73,10 +73,15 @@ Feather (Arrow IPC, lz4), in `data/interim/`. 01 writes them in batches of rows 
 
 ## Processed files
 
-Written by the R notebooks before their database upload:
+Written by the R notebooks before their database upload, one file per year:
 
 - `data/processed_extra_indicators/PNLP_dash_indicators_YEAR.feather` (03a);
 - `data/processed/PNLP_dash_logistics_YEAR.feather` (03b);
 - `data/processed/PNLP_dash_availability_YEAR.feather` (03c).
 
-Notebook 02 writes the availability files in `data/interim/availability/`.
+The database tables hold every year, and each run replaces only its year there. The original 03c was the exception:
+it read the `PNLP_dash_availability_*.feather` files of all years and rewrote the whole `availability` table, so
+these files were also the source of the past years in the table. 03c v2 uploads its own year only.
+
+Notebook 02 writes the availability files in `data/interim/availability/` (levels 3, 4 and 5); 03c reads level 4
+and the FOSA Superset notebook level 5.

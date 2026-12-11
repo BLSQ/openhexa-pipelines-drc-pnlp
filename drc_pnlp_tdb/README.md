@@ -23,7 +23,8 @@ formerly Tableau):
 | Code | Repository | OpenHEXA workspace |
 |---|---|---|
 | Pipeline entry point | [pipeline.py](pipeline.py), [utils.py](utils.py) | pushed as the `drc-pnlp-tdb` pipeline |
-| Processing notebooks, R helpers | [workspace/pnlp-tdb-pipeline/scripts/](workspace/pnlp-tdb-pipeline/scripts/) | `pnlp-tdb-pipeline/` (folder root, no `scripts/`) |
+| Processing notebooks, R helpers (run by the pipeline) | [workspace/pnlp-tdb-pipeline/scripts_v2/](workspace/pnlp-tdb-pipeline/scripts_v2/) | `pnlp-tdb-pipeline/scripts_v2/` |
+| Original notebooks, R helpers (comparison, rollback: see [operations.md](docs/operations.md#running-the-original-notebooks-scripts)) | [workspace/pnlp-tdb-pipeline/scripts/](workspace/pnlp-tdb-pipeline/scripts/) | `pnlp-tdb-pipeline/scripts/` |
 | Superset aggregation notebooks | [workspace/pnlp-tdb-pipeline/superset_scripts/](workspace/pnlp-tdb-pipeline/superset_scripts/) | `pnlp-tdb-pipeline/superset_scripts/` |
 
 Only the code is versioned: the data folders under `workspace/` and `workspace.yaml` (credentials) are gitignored.

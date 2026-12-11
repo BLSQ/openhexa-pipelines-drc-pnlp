@@ -19,8 +19,8 @@ files to the `snis-extracts` dataset.
 Run the pipeline with `get_year` set to the year and `get_run_notebooks` true.
 
 - The pipeline extracts the year's quarters up to the last complete month (all 4 for a past year), and the notebooks
-  replace that year's rows in the database tables. The `availability` table is rebuilt from the processed files of all
-  years.
+  replace that year's rows in the database tables, `availability` included (since 2026-12; the original 03c rebuilt
+  `availability` from the processed files of all years).
 - For a year whose raw extracts are CSV (before 2026-12), the run writes parquet files next to them, and 01 uses the
   parquet files from then on.
 - The SNIS monthly files of that year must be in the `snis-extracts` dataset.
@@ -36,7 +36,7 @@ outputs (`data/interim/PNLP_*_YEAR.feather`, `all_cause_mortality_YEAR.feather`)
 run these notebooks with the year as parameter, with no DHIS2 extraction and no 01:
 
 1. `02_PNLP_exhaustivity_v2`;
-2. `03c_exhaustivity_processing` (it rebuilds `availability` from the processed files of all years);
+2. `03c_exhaustivity_processing_v2` (it replaces the year in `availability`);
 3. `superset_scripts/availability_agg_update` and `availability_agg_update_fosa`.
 
 If a run fails, open `papermill-outputs/` in the workspace:
@@ -53,7 +53,7 @@ The code lives in two places that must be updated together:
 | What | How |
 |---|---|
 | [pipeline.py](../pipeline.py), [utils.py](../utils.py) | Push a new pipeline version to OpenHEXA |
-| Notebooks and R helpers in [scripts/](../workspace/pnlp-tdb-pipeline/scripts/) | Upload to the workspace folder `pnlp-tdb-pipeline/`, at its root (the notebooks are not in a `scripts/` folder there) |
+| Notebooks and R helpers in [scripts_v2/](../workspace/pnlp-tdb-pipeline/scripts_v2/) (run by the pipeline) and [scripts/](../workspace/pnlp-tdb-pipeline/scripts/) (originals) | Upload to `pnlp-tdb-pipeline/scripts_v2/` and `pnlp-tdb-pipeline/scripts/`: the workspace has the same folders as the repository |
 | [superset_scripts/](../workspace/pnlp-tdb-pipeline/superset_scripts/) | Upload to `pnlp-tdb-pipeline/superset_scripts/` |
 
 `workspace.yaml` holds credentials. It is gitignored: never commit or share it.
@@ -67,11 +67,7 @@ reading the old CSV files and publish stale numbers. So:
    `pipeline.py`. v2 reads CSV too, so it works with either pipeline version.
 2. Then push the new `pipeline.py`.
 
-**Rollback:**
-
-1. Point LAUNCHER back to `01_prep_DHIS_extracts`.
-2. In `pipeline.py`, restore the `df.to_csv(...)` lines (kept commented out next to the parquet writes).
-3. Rerun the year, so the CSV files are current again.
+**Rollback:** see [Running the original notebooks](#running-the-original-notebooks-scripts).
 
 ### 02 v2 (2026-12)
 
@@ -82,7 +78,48 @@ Its outputs are the same as 02's except for the availability counts, which are c
 element). Before deploying, check whether any Superset chart shows availability counts (`total_fosa`, `avb_*`)
 rather than percentages, and warn its users that the numbers will drop. Then correct the past years (see above).
 
-To roll back, point LAUNCHER back to `02_PNLP_exhaustivity`.
+To roll back, see [Running the original notebooks](#running-the-original-notebooks-scripts).
+
+## Running the original notebooks (`scripts/`)
+
+Since 2026-12 the pipeline runs [scripts_v2/LAUNCHER_v2.ipynb](../workspace/pnlp-tdb-pipeline/scripts_v2/LAUNCHER_v2.ipynb),
+which runs the reworked notebooks of `scripts_v2/`. The original notebooks stay in `scripts/`, with their own
+[LAUNCHER.ipynb](../workspace/pnlp-tdb-pipeline/scripts/LAUNCHER.ipynb), to compare results or to roll back.
+
+To run them, change two things in [pipeline.py](../pipeline.py) and push it as a new pipeline version:
+
+1. **The launcher**, in `pnlp_extract_process`:
+
+   ```python
+   intput_nb = "LAUNCHER.ipynb"
+   ...
+   in_nb=pipeline_path / "scripts" / intput_nb,
+   ```
+
+2. **The raw extracts back to CSV**, in `retrieve_routine_data`, `retrieve_acm_data` and `retrieve_reporting_data`:
+   restore the `df.to_csv(...)` line (commented out next to the parquet write) and comment out `df.to_parquet(...)`:
+
+   ```python
+   df.to_csv(output_dir / "analytics.csv")
+   # df.to_parquet(output_dir / "analytics.parquet", index=False)
+   ```
+
+   The original `01_prep_DHIS_extracts` only reads `analytics.csv`. Without this step it does not fail: it reads the
+   CSV files of the last CSV run and publishes stale numbers.
+
+Then run the year with Process data true, so the CSV files are written again before 01 reads them.
+
+What to expect:
+
+- **Same tables.** The originals write the same database tables as the v2 notebooks (`indicators_ND`,
+  `logistics_ND`, `availability`): a run replaces the year written by v2. The original 03c rebuilds `availability`
+  from the processed files of all years.
+- **Shared Superset notebooks.** Both launchers run the notebooks of `superset_scripts/`: changes there apply to both.
+- **Memory.** The originals have the memory problems the v2 notebooks fix (see [Memory](#memory)): a full-year run may
+  run out of memory, mostly in 01, 03a and 03b.
+
+To go back to v2, undo the two changes. Nothing else needs cleaning: 01 v2 reads `analytics.parquet` when it exists
+and `analytics.csv` otherwise, and the pipeline writes the year's parquet files again before 01 runs.
 
 ## Memory
 
@@ -112,7 +149,8 @@ rows):
 
 The peak grows with the number of months; a full year should be roughly 2.5–3 times these figures.
 
-01 and 02 have been reworked for memory so far. 03a, 03b, 03c and the Superset notebooks are unchanged.
+01 and 02 have been reworked for memory, then 03a, 03b and 03c (v2 notebooks in `scripts_v2/`, 2026-12). The
+Superset notebooks have not been reworked for memory.
 
 **Testing 02 offline.** dqapp must be installed. Its package does not declare `shapely` and `geopandas`, which it
 imports, so install them too.
@@ -131,10 +169,12 @@ These are cgroup v2 names; v1 uses other file names.
 
 - **Two home folders in the notebooks.** 00a and 00b use `/home/jovyan/workspace/...`; the other notebooks use
   `/home/hexa/workspace/...`.
-- **A second `parameters` tag in LAUNCHER.** The cell that runs `logistics_nd_table_produits_traceurs_update` is also
-  tagged `parameters`. Papermill injects the parameters after the first tagged cell only, so it has no effect today,
-  but it is misleading.
-- **Unpinned pyarrow.** LAUNCHER's first cell installs the latest pyarrow on every run (`--upgrade`, no version).
+- **A second `parameters` tag in the original LAUNCHER** (`scripts/`). The cell that runs
+  `logistics_nd_table_produits_traceurs_update` is also tagged `parameters`. Papermill injects the parameters after the
+  first tagged cell only, so it has no effect, but it is misleading. Removed in `LAUNCHER_v2` (2026-12-11).
+- **Unpinned pyarrow in the original LAUNCHER** (`scripts/`). Its first cell installs the latest pyarrow on every run
+  (`--upgrade`, no version), so a new release can change a run without any code change. `LAUNCHER_v2` pins it to
+  26.0.1 (2026-12-11); change the pin on purpose, and rerun a year to check, when upgrading.
 - **Misleading messages.** The "written to S3" messages in 01 date from an older setup: the files are written to the
   workspace.
 - **Slack.** The Slack notification cells at the end of LAUNCHER are empty.
