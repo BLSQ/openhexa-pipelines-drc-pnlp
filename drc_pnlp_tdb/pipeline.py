@@ -46,7 +46,7 @@ def pnlp_extract_process(get_year: int, get_run_notebooks: bool, load_ds_data: b
     """Main pipeline code."""
     # setup variables
     pipeline_path = Path(workspace.files_path) / "pnlp-tdb-pipeline"
-    intput_nb = "LAUNCHER.ipynb"
+    intput_nb = "LAUNCHER_v2.ipynb"
 
     # extract data from DHIS
     extract_dhis_data(
@@ -56,7 +56,7 @@ def pnlp_extract_process(get_year: int, get_run_notebooks: bool, load_ds_data: b
     # run processing code in notebook
     if get_run_notebooks:
         run_papermill_script(
-            in_nb=pipeline_path / intput_nb,
+            in_nb=pipeline_path / "scripts_v2" / intput_nb,
             out_nb_dir=pipeline_path / "papermill-outputs",
             parameters={"ANNEE": get_year, "UPLOAD": True},
         )
