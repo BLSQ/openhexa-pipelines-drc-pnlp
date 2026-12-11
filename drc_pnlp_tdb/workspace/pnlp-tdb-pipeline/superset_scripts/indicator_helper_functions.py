@@ -98,7 +98,8 @@ def format_time_period_mensuel(df: pl.DataFrame, data_type: str) -> pl.DataFrame
     full_grid = id_groups.join(period_id_combos, how="cross")
 
     # left join the aggregated values onto the full grid -> NA where missing
-    result = full_grid.join(agg, on=full_group_cols, how="left")
+    # nulls_equal: the IND rows have a null COC_NAME key, which a polars join does not match by default
+    result = full_grid.join(agg, on=full_group_cols, how="left", nulls_equal=True)
 
     # bring back metadata columns via a join on LEVEL_5_UID
     metadata = df.select(["LEVEL_5_UID"] + metadata_cols).unique()
@@ -163,6 +164,18 @@ def calculer_indicateur_lvl5(
 
     # filter to DE_UIDs of interest
     df = df.filter(pl.col("DE_UID").is_in(all_de_uids))
+
+    # MILD_CPS: as in R (helpers_indicators.R), keep only the 0-11 months age groups of pak21wvkWJC
+    # and the 6-11 months age group of QafSfDEL1Ku
+    if indicateur_name == "MILD_CPS":
+        df = df.filter(
+            (
+                (pl.col("DE_UID") == "pak21wvkWJC")
+                & pl.col("COC_NAME").is_in(["0 et 11 mois, Avancé", "0 et 11 mois, Mobile", "0 et 11 mois, Fixe"])
+            )
+            | ((pl.col("DE_UID") == "QafSfDEL1Ku") & (pl.col("COC_NAME") == "6 et 11 mois"))
+        )
+
     group_cols = geo_cols + ["COC_NAME"] + time_cols
 
     # select relevant columns
