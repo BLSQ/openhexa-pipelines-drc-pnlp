@@ -98,7 +98,8 @@ def format_time_period_mensuel(df: pl.DataFrame, data_type: str) -> pl.DataFrame
     full_grid = id_groups.join(period_id_combos, how="cross")
 
     # left join the aggregated values onto the full grid -> NA where missing
-    result = full_grid.join(agg, on=full_group_cols, how="left")
+    # nulls_equal: the IND rows have a null COC_NAME key, which a polars join does not match by default
+    result = full_grid.join(agg, on=full_group_cols, how="left", nulls_equal=True)
 
     # bring back metadata columns via a join on LEVEL_5_UID
     metadata = df.select(["LEVEL_5_UID"] + metadata_cols).unique()
