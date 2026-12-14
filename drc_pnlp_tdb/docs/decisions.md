@@ -2,6 +2,24 @@
 
 Dated log, newest first. Each entry says what was decided, why, and what was checked.
 
+## 2026-12-14 — FOSA notebooks on polars 2.1.0; pyarrow and polars pinned
+
+The OpenHEXA image moved to polars 2.1.0. The run stopped in `availability_agg_update_fosa` with
+`read_ipc() got an unexpected keyword argument 'memory_map'`: polars 2 removed the argument.
+
+- **`memory_map=False` removed** from the 6 `pl.read_ipc` calls of the 4 FOSA notebooks. It had no effect on these
+  files: they are lz4-compressed, which polars cannot memory-map, so it always reads them normally. Passing
+  `memory_map=True` in polars 1 only printed a warning about it, which is most likely why `False` was there. Checked
+  with polars 1.43 and 2.1: same data, same peak memory, no warning without the argument.
+- **Versions pinned** in `LAUNCHER_v2`'s first cell: `pyarrow==26.0.1 polars==2.1.0`, the versions of the image.
+  Before, pyarrow was upgraded to the latest release on every run, and polars was whatever the image had.
+
+Checked under polars 2.1.0 (January 2026, against the original R, as in the 2026-12-11 entry below): the indicator
+comparison is identical to the one run on polars 1.43; the rupture notebook matches R in every aire; the stock
+notebook's facility-level output is identical to polars 1.43's. Summed to level 4, Mois_stock differs from the 1.43
+sums by up to 3e-14 (decimal sums added in another order); the values pushed to the database are identical.
+Not checked offline: `availability_agg_update_fosa`, because its level-5 availability file was not available locally.
+
 ## 2026-12-11 — FOSA Superset helpers checked against the R notebooks
 
 The FOSA notebooks of `superset_scripts/` redo the R calculations of 03a and 03b at facility level (level 5), in

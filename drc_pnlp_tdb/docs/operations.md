@@ -173,8 +173,11 @@ These are cgroup v2 names; v1 uses other file names.
   `logistics_nd_table_produits_traceurs_update` is also tagged `parameters`. Papermill injects the parameters after the
   first tagged cell only, so it has no effect, but it is misleading. Removed in `LAUNCHER_v2` (2026-12-11).
 - **Unpinned pyarrow in the original LAUNCHER** (`scripts/`). Its first cell installs the latest pyarrow on every run
-  (`--upgrade`, no version), so a new release can change a run without any code change. `LAUNCHER_v2` pins it to
-  26.0.1 (2026-12-11); change the pin on purpose, and rerun a year to check, when upgrading.
+  (`--upgrade`, no version), so a new release can change a run without any code change. `LAUNCHER_v2` pins pyarrow
+  26.0.1 and polars 2.1.0 (2026-12-14); change the pins on purpose, and rerun a year to check, when upgrading.
+- **Polars 2 and the original LAUNCHER.** The polars of the OpenHEXA image moved to 2.1.0 (2026-12), which removed the
+  `memory_map` argument of `pl.read_ipc`; the FOSA notebooks no longer pass it. The original LAUNCHER does not pin
+  polars, so a run from `scripts/` uses whatever version the image has.
 - **Misleading messages.** The "written to S3" messages in 01 date from an older setup: the files are written to the
   workspace.
 - **Slack.** The Slack notification cells at the end of LAUNCHER are empty.
