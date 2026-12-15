@@ -186,14 +186,19 @@ calculer_indicateur <- function(df, indicateur_name, numerator,
                    DE_UID, value, Annee,
                    Agg_period, Filtre_time)
         
+        # MILD_CPS denominator: cTLKwfG8pSv (before 2025) is renamed to pak21wvkWJC (from 2025); when both have
+        # data for the same FOSA, month and age group, pak21wvkWJC is kept. Only the 0-11 months age groups are
+        # kept, and only the 6-11 months age group of the numerator QafSfDEL1Ku. The caller's df is not changed.
         if (indicateur_name == 'MILD_CPS') {
-            df <- rbind(filter(df, 
-                               DE_UID == 'pak21wvkWJC' & 
-                               (COC_NAME == '0 et 11 mois, Avancé' | 
-                                COC_NAME == '0 et 11 mois, Mobile' | 
-                                COC_NAME == '0 et 11 mois, Fixe')),
-                        filter(df,
-                               DE_UID == 'QafSfDEL1Ku' & COC_NAME == '6 et 11 mois'))
+            mild_cps_den <- df %>%
+                            filter(DE_UID %in% c('pak21wvkWJC', 'cTLKwfG8pSv') &
+                                   COC_NAME %in% c('0 et 11 mois, Avancé', '0 et 11 mois, Mobile',
+                                                   '0 et 11 mois, Fixe')) %>%
+                            arrange(DE_UID != 'pak21wvkWJC') %>%
+                            distinct(LEVEL_5_UID, Agg_period, COC_NAME, .keep_all = TRUE) %>%
+                            mutate(DE_UID = 'pak21wvkWJC')
+            df <- rbind(mild_cps_den,
+                        filter(df, DE_UID == 'QafSfDEL1Ku' & COC_NAME == '6 et 11 mois'))
         }
         
         # put each DE of interest into its own column

@@ -35,8 +35,14 @@ each indicator, month and aire de santé.
   join. The other data types have no null keys, so nothing else changes.
 - **MILD_CPS had too high a denominator.** R keeps only the `0 et 11 mois` age groups (Avancé, Fixe, Mobile) of
   `pak21wvkWJC` and `6 et 11 mois` of `QafSfDEL1Ku`; the Python kept every age group. Fix: the same filter in
-  `calculer_indicateur_lvl5`. Like R, it applies to every year: before 2026 it drops the old denominator
-  `cTLKwfG8pSv`, which no longer had data in DHIS2.
+  `calculer_indicateur_lvl5`.
+- **MILD_CPS had no denominator before 2026.** The year switch was `>= 2026` and the filter dropped `cTLKwfG8pSv`,
+  the denominator before 2025 (`pak21wvkWJC` replaces it from 2025). Fix, in v2 and FOSA only (not `scripts/`):
+  03a v2 and the FOSA notebook pass both data elements, with no year switch. In the `MILD_CPS` block of
+  `calculer_indicateur` and `calculer_indicateur_lvl5`, the `0 et 11 mois` rows of `cTLKwfG8pSv` are renamed to
+  `pak21wvkWJC`; when both have data for the same FOSA, month and age group, `pak21wvkWJC` is kept, so the two are
+  never summed. The rename is local to the function. The denominator is therefore `cTLKwfG8pSv` up to 2024 and
+  `pak21wvkWJC` from 2025, decided per FOSA and month.
 
 Checked after the fixes: every proportion and reporting rate indicator has the same numerator and denominator as R
 in every aire (for example Mortalite_Prop 2,806 / 26,365, MILD_CPS 256,658 / 363,582). The count indicators have the

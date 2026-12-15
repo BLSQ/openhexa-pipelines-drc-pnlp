@@ -165,16 +165,22 @@ def calculer_indicateur_lvl5(
     # filter to DE_UIDs of interest
     df = df.filter(pl.col("DE_UID").is_in(all_de_uids))
 
-    # MILD_CPS: as in R (helpers_indicators.R), keep only the 0-11 months age groups of pak21wvkWJC
-    # and the 6-11 months age group of QafSfDEL1Ku
+    # MILD_CPS denominator, as in R (helpers_indicators_v2.R): cTLKwfG8pSv (before 2025) is renamed to pak21wvkWJC
+    # (from 2025); when both have data for the same FOSA, month and age group, pak21wvkWJC is kept. Only the
+    # 0-11 months age groups are kept, and only the 6-11 months age group of the numerator QafSfDEL1Ku.
+    # The caller's dataframe is not changed.
     if indicateur_name == "MILD_CPS":
-        df = df.filter(
-            (
-                (pl.col("DE_UID") == "pak21wvkWJC")
+        mild_cps_den = (
+            df.filter(
+                pl.col("DE_UID").is_in(["pak21wvkWJC", "cTLKwfG8pSv"])
                 & pl.col("COC_NAME").is_in(["0 et 11 mois, Avancé", "0 et 11 mois, Mobile", "0 et 11 mois, Fixe"])
             )
-            | ((pl.col("DE_UID") == "QafSfDEL1Ku") & (pl.col("COC_NAME") == "6 et 11 mois"))
+            .sort(pl.col("DE_UID") != "pak21wvkWJC")
+            .unique(subset=["LEVEL_5_UID", "Agg_period", "COC_NAME"], keep="first", maintain_order=True)
+            .with_columns(pl.lit("pak21wvkWJC").cast(df.schema["DE_UID"]).alias("DE_UID"))
         )
+        mild_cps_num = df.filter((pl.col("DE_UID") == "QafSfDEL1Ku") & (pl.col("COC_NAME") == "6 et 11 mois"))
+        df = pl.concat([mild_cps_den, mild_cps_num])
 
     group_cols = geo_cols + ["COC_NAME"] + time_cols
 
