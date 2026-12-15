@@ -36,13 +36,18 @@ each indicator, month and aire de santé.
 - **MILD_CPS had too high a denominator.** R keeps only the `0 et 11 mois` age groups (Avancé, Fixe, Mobile) of
   `pak21wvkWJC` and `6 et 11 mois` of `QafSfDEL1Ku`; the Python kept every age group. Fix: the same filter in
   `calculer_indicateur_lvl5`.
-- **MILD_CPS had no denominator before 2026.** The year switch was `>= 2026` and the filter dropped `cTLKwfG8pSv`,
-  the denominator before 2025 (`pak21wvkWJC` replaces it from 2025). Fix, in v2 and FOSA only (not `scripts/`):
-  03a v2 and the FOSA notebook pass both data elements, with no year switch. In the `MILD_CPS` block of
-  `calculer_indicateur` and `calculer_indicateur_lvl5`, the `0 et 11 mois` rows of `cTLKwfG8pSv` are renamed to
-  `pak21wvkWJC`; when both have data for the same FOSA, month and age group, `pak21wvkWJC` is kept, so the two are
-  never summed. The rename is local to the function. The denominator is therefore `cTLKwfG8pSv` up to 2024 and
-  `pak21wvkWJC` from 2025, decided per FOSA and month.
+- **MILD_CPS had no denominator before 2026.** `pak21wvkWJC` replaces `cTLKwfG8pSv` as the denominator from 2025
+  (COMACEP-105). But `01_prep_DHIS_extracts_v2` no longer extracted `cTLKwfG8pSv`, the year switch in 03a was
+  `>= 2026`, and the `MILD_CPS` filter dropped `cTLKwfG8pSv`. Fix, in v2 and FOSA only (not `scripts/`):
+  `01_prep_DHIS_extracts_v2` keeps `cTLKwfG8pSv` again, and 03a v2 and the FOSA notebook pass both data elements,
+  with no year switch. The `MILD_CPS` block of `calculer_indicateur` and `calculer_indicateur_lvl5` keeps the
+  `0 et 11 mois` groups and chooses one data element per FOSA, month and age group:
+  - only `pak21wvkWJC` reported: `pak21wvkWJC` is used;
+  - only `cTLKwfG8pSv` reported: `cTLKwfG8pSv` is used (years before 2025, and a few FOSAs in January 2025);
+  - both reported: `pak21wvkWJC` is used and `cTLKwfG8pSv` is ignored, so the two are never summed.
+
+  To do this, `cTLKwfG8pSv` rows are renamed to `pak21wvkWJC` inside the function, which gives a single denominator
+  column. The caller's data is not changed.
 
 Checked after the fixes: every proportion and reporting rate indicator has the same numerator and denominator as R
 in every aire (for example Mortalite_Prop 2,806 / 26,365, MILD_CPS 256,658 / 363,582). The count indicators have the

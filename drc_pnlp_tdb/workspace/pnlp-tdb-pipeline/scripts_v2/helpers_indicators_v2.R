@@ -186,9 +186,13 @@ calculer_indicateur <- function(df, indicateur_name, numerator,
                    DE_UID, value, Annee,
                    Agg_period, Filtre_time)
         
-        # MILD_CPS denominator: cTLKwfG8pSv (before 2025) is renamed to pak21wvkWJC (from 2025); when both have
-        # data for the same FOSA, month and age group, pak21wvkWJC is kept. Only the 0-11 months age groups are
-        # kept, and only the 6-11 months age group of the numerator QafSfDEL1Ku. The caller's df is not changed.
+        # MILD_CPS denominator: pak21wvkWJC (new, from 2025) or cTLKwfG8pSv (old, up to Jan 2025), chosen per
+        # FOSA, month and age group (0-11 months only):
+        #   - only pak21wvkWJC reported: pak21wvkWJC is used
+        #   - only cTLKwfG8pSv reported: cTLKwfG8pSv is used
+        #   - both reported: pak21wvkWJC is used and cTLKwfG8pSv is ignored (the two are never summed)
+        # cTLKwfG8pSv rows are renamed to pak21wvkWJC to give a single denominator column. Only the 6-11 months
+        # age group of the numerator QafSfDEL1Ku is kept. The caller's df is not changed.
         if (indicateur_name == 'MILD_CPS') {
             mild_cps_den <- df %>%
                             filter(DE_UID %in% c('pak21wvkWJC', 'cTLKwfG8pSv') &
