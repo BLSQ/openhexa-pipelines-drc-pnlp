@@ -181,3 +181,19 @@ These are cgroup v2 names; v1 uses other file names.
 - **Misleading messages.** The "written to S3" messages in 01 date from an older setup: the files are written to the
   workspace.
 - **Slack.** The Slack notification cells at the end of LAUNCHER are empty.
+
+### Backlog
+
+- **Dataset metadata for availability is frozen in 2021.** `02_PNLP_exhaustivity_v2` gets what each FOSA should
+  report from `DRC_dataElementsStructure`, `DRC_dataSetsStructure_dataElements` and
+  `DRC_dataSetsStructure_organisationUnits` (all `_2021-03-23.csv`), which no step updates. Datasets, data elements
+  and assignments added since 2021 are missing: for example `pak21wvkWJC`, the `MILD_CPS` denominator from 2025
+  (dataset B- Services Secondaires-Edition 2025, `E4BX1ea2iDJ`), is expected from no FOSA, so `MILD_CPS`
+  availability is wrong. The files were patched by hand as a stopgap. Fix: refresh them from DHIS2, as
+  `00a_update_org_unit_metadata_v2` does for org units, with one copy per year.
+  - [ ] A `scripts_v2/` step, run by `LAUNCHER_v2` before 02, pulls the year's dataset, data element and FOSA
+        assignment metadata from DHIS2, and saves one copy per year with the current columns.
+  - [ ] `02_PNLP_exhaustivity_v2` uses the copy for the year it processes.
+  - [ ] In 2025, `pak21wvkWJC` is expected at the `E4BX1ea2iDJ` FOSAs and `MILD_CPS` availability is correct.
+  - [ ] Availability for years before 2025 does not change.
+  - [ ] The hand-patched rows are no longer needed.

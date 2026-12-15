@@ -15,7 +15,7 @@ formerly Tableau):
 |---|---|
 | [architecture.md](docs/architecture.md) | How a run works: the extraction step, the notebook chain, where each step reads and writes |
 | [data-files.md](docs/data-files.md) | The big data files: who writes them, who reads them, format and column types |
-| [operations.md](docs/operations.md) | Parameters, schedule, rerunning a year, deploying changes, memory, known issues |
+| [operations.md](docs/operations.md) | Parameters, schedule, rerunning a year, deploying changes, memory, known issues and backlog |
 | [decisions.md](docs/decisions.md) | Dated log of design decisions (formats, types, memory changes) and why they were made |
 
 ## Where the code is
