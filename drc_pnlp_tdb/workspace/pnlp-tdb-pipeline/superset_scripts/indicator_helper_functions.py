@@ -170,12 +170,15 @@ def calculer_indicateur_lvl5(
     #   - only pak21wvkWJC reported: pak21wvkWJC is used
     #   - only cTLKwfG8pSv reported: cTLKwfG8pSv is used
     #   - both reported: pak21wvkWJC is used and cTLKwfG8pSv is ignored (the two are never summed)
+    # "Reported" means a non-null value (0 included): format_time_period_mensuel fills every FOSA x age group x
+    # month x data element with null where nothing was reported, and those null rows must not win over a value.
     # cTLKwfG8pSv rows are renamed to pak21wvkWJC to give a single denominator column. Only the 6-11 months
     # age group of the numerator QafSfDEL1Ku is kept. The caller's dataframe is not changed.
     if indicateur_name == "MILD_CPS":
         mild_cps_den = (
             df.filter(
                 pl.col("DE_UID").is_in(["pak21wvkWJC", "cTLKwfG8pSv"])
+                & pl.col("value").is_not_null()
                 & pl.col("COC_NAME").is_in(["0 et 11 mois, Avancé", "0 et 11 mois, Mobile", "0 et 11 mois, Fixe"])
             )
             .sort(pl.col("DE_UID") != "pak21wvkWJC")

@@ -46,6 +46,11 @@ each indicator, month and aire de santé.
   - only `cTLKwfG8pSv` reported: `cTLKwfG8pSv` is used (years before 2025, and a few FOSAs in January 2025);
   - both reported: `pak21wvkWJC` is used and `cTLKwfG8pSv` is ignored, so the two are never summed.
 
+  "Reported" means a non-missing value, 0 included. `format_time_period` (R) and `format_time_period_mensuel`
+  (Python) fill every FOSA × age group × month × data element with a missing value where nothing was reported, so
+  a FOSA that reported only `cTLKwfG8pSv` also has an empty `pak21wvkWJC` row. Without this rule the empty row won
+  and the `cTLKwfG8pSv` value was lost.
+
   To do this, `cTLKwfG8pSv` rows are renamed to `pak21wvkWJC` inside the function, which gives a single denominator
   column. The caller's data is not changed.
 

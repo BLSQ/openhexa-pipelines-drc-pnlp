@@ -191,11 +191,13 @@ calculer_indicateur <- function(df, indicateur_name, numerator,
         #   - only pak21wvkWJC reported: pak21wvkWJC is used
         #   - only cTLKwfG8pSv reported: cTLKwfG8pSv is used
         #   - both reported: pak21wvkWJC is used and cTLKwfG8pSv is ignored (the two are never summed)
+        # "Reported" means a non-missing value (0 included): format_time_period fills every FOSA x age group x
+        # month x data element with NA where nothing was reported, and those NA rows must not win over a value.
         # cTLKwfG8pSv rows are renamed to pak21wvkWJC to give a single denominator column. Only the 6-11 months
         # age group of the numerator QafSfDEL1Ku is kept. The caller's df is not changed.
         if (indicateur_name == 'MILD_CPS') {
             mild_cps_den <- df %>%
-                            filter(DE_UID %in% c('pak21wvkWJC', 'cTLKwfG8pSv') &
+                            filter(DE_UID %in% c('pak21wvkWJC', 'cTLKwfG8pSv') & !is.na(value) &
                                    COC_NAME %in% c('0 et 11 mois, Avancé', '0 et 11 mois, Mobile',
                                                    '0 et 11 mois, Fixe')) %>%
                             arrange(DE_UID != 'pak21wvkWJC') %>%
