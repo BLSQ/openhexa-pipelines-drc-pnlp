@@ -98,7 +98,8 @@ def format_time_period_mensuel(df: pl.DataFrame, data_type: str) -> pl.DataFrame
     full_grid = id_groups.join(period_id_combos, how="cross")
 
     # left join the aggregated values onto the full grid -> NA where missing
-    result = full_grid.join(agg, on=full_group_cols, how="left")
+    # nulls_equal: the IND rows have a null COC_NAME key, which a polars join does not match by default
+    result = full_grid.join(agg, on=full_group_cols, how="left", nulls_equal=True)
 
     # bring back metadata columns via a join on LEVEL_5_UID
     metadata = df.select(["LEVEL_5_UID"] + metadata_cols).unique()
@@ -163,6 +164,30 @@ def calculer_indicateur_lvl5(
 
     # filter to DE_UIDs of interest
     df = df.filter(pl.col("DE_UID").is_in(all_de_uids))
+
+    # MILD_CPS denominator, as in R (helpers_indicators_v2.R): pak21wvkWJC (new, from 2025) or cTLKwfG8pSv (old,
+    # up to Jan 2025), chosen per FOSA, month and age group (0-11 months only):
+    #   - only pak21wvkWJC reported: pak21wvkWJC is used
+    #   - only cTLKwfG8pSv reported: cTLKwfG8pSv is used
+    #   - both reported: pak21wvkWJC is used and cTLKwfG8pSv is ignored (the two are never summed)
+    # "Reported" means a non-null value (0 included): format_time_period_mensuel fills every FOSA x age group x
+    # month x data element with null where nothing was reported, and those null rows must not win over a value.
+    # cTLKwfG8pSv rows are renamed to pak21wvkWJC to give a single denominator column. Only the 6-11 months
+    # age group of the numerator QafSfDEL1Ku is kept. The caller's dataframe is not changed.
+    if indicateur_name == "MILD_CPS":
+        mild_cps_den = (
+            df.filter(
+                pl.col("DE_UID").is_in(["pak21wvkWJC", "cTLKwfG8pSv"])
+                & pl.col("value").is_not_null()
+                & pl.col("COC_NAME").is_in(["0 et 11 mois, Avancé", "0 et 11 mois, Mobile", "0 et 11 mois, Fixe"])
+            )
+            .sort(pl.col("DE_UID") != "pak21wvkWJC")
+            .unique(subset=["LEVEL_5_UID", "Agg_period", "COC_NAME"], keep="first", maintain_order=True)
+            .with_columns(pl.lit("pak21wvkWJC").cast(df.schema["DE_UID"]).alias("DE_UID"))
+        )
+        mild_cps_num = df.filter((pl.col("DE_UID") == "QafSfDEL1Ku") & (pl.col("COC_NAME") == "6 et 11 mois"))
+        df = pl.concat([mild_cps_den, mild_cps_num])
+
     group_cols = geo_cols + ["COC_NAME"] + time_cols
 
     # select relevant columns
